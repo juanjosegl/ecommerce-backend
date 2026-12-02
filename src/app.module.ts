@@ -20,12 +20,11 @@ import { HealthModule } from './health/health.module';
 
 @Module({
   imports: [
-    ThrottlerModule.forRoot([
-      {
-        ttl: seconds(60),
-        limit: 30,
-      },
-    ]),
+    ThrottlerModule.forRoot({
+      throttlers: [{ ttl: seconds(60), limit: 30 }],
+      // Test environments (CI, E2E, load tests) send everything from one IP. Never set in production.
+      skipIf: () => process.env.THROTTLE_DISABLED === 'true',
+    }),
     ConfigModule.forRoot({
       isGlobal: true,
     }),

@@ -157,7 +157,17 @@ Change this before using the seed script against any environment you care about.
 
 ## Tests
 
-`pnpm test` runs unit tests for the order service (price calculation from the database, merging repeated lines, rejecting inactive products, failing atomically when stock runs out mid-checkout, valid/invalid status transitions, restocking on cancel) and for checkout address validation.
+[![QA](https://github.com/juanjosegl/ecommerce-backend/actions/workflows/qa.yml/badge.svg)](https://github.com/juanjosegl/ecommerce-backend/actions/workflows/qa.yml)
+
+| Command | What it runs |
+|---|---|
+| `pnpm test` | Unit tests for the order service (price calculation from the database, merging repeated lines, rejecting inactive products, failing atomically when stock runs out mid-checkout, status transitions, restocking on cancel) and checkout address validation |
+| `pnpm test:api` | **89 API tests** (Jest + Supertest) through the real Nest pipeline against PostgreSQL and Redis: auth and rate limiting, access control (401/403 matrix), catalog, orders (server-side pricing, concurrent purchase of the last unit, status transitions), inventory and users. HTML report in `reports/api/` |
+| `k6 run load-tests/shop.js` | Load test: catalog browsing + authenticated checkout, with `smoke`, `load` and `stress` profiles and latency/error SLOs. See [load-tests/README.md](load-tests/README.md) |
+
+The `QA` workflow runs all of them on every pull request and push, with throwaway Postgres and Redis containers, and publishes the API report and the k6 dashboard to **https://juanjosegl.github.io/ecommerce-backend/**.
+
+Known defects found during testing run as expected-failure tests tagged `[BUG-xxx]`. The test plan, the test summary report and the full defect reports live in the frontend repo: [docs/qa](https://github.com/juanjosegl/ecommerce-frontend/tree/main/docs/qa).
 
 ---
 
@@ -165,7 +175,6 @@ Change this before using the seed script against any environment you care about.
 
 - Pagination on `/users` and `/orders` (already implemented on `/products` as a demonstration of the pattern)
 - Refresh tokens (currently a single long-lived access token)
-- Integration tests with a test database
 - Webhook-based payment provider integration (Stripe/MercadoPago) instead of a manual "place order" flow
 
 ---
