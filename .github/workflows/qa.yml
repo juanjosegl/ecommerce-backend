@@ -1,0 +1,178 @@
+name: QA
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      k6_profile:
+        description: k6 profile to run
+        type: choice
+        options: [smoke, load, stress]
+        default: load
+
+concurrency:
+  group: qa-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: 24
+  PNPM_VERSION: 11
+  # Every job talks to throwaway service containers; nothing here reaches production.
+  DATABASE_URL: postgresql://ecommerce_user:ecommerce_pass@localhost:5432/ecommerce_test
+  REDIS_HOST: localhost
+  REDIS_PORT: 6379
+  JWT_SECRET: ci-only-secret
+  THROTTLE_DISABLED: "true"
+  RESEND_API_KEY: re_ci_dummy
+  GOOGLE_CLIENT_ID: ci-client-id
+  GOOGLE_CLIENT_SECRET: ci-client-secret
+  GOOGLE_CALLBACK_URL: http://localhost:3000/auth/google/callback
+
+jobs:
+  unit:
+    name: Unit tests & build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm build
+
+  api:
+    name: API tests (Supertest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services: &services
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ecommerce_user
+          POSTGRES_PASSWORD: ecommerce_pass
+          POSTGRES_DB: ecommerce_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ecommerce_user" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Migrate and seed the test database
+        run: pnpm exec prisma migrate deploy && pnpm exec prisma db seed
+      - run: pnpm test:api
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: api-report
+          path: reports/api
+      - name: Job summary
+        if: always()
+        run: |
+          echo "### API tests" >> "$GITHUB_STEP_SUMMARY"
+          echo "Known defects run as \`it.failing\` tests tagged [BUG-xxx]; they turn red once fixed so the marker can be removed." >> "$GITHUB_STEP_SUMMARY"
+          echo "Full HTML report: artifact **api-report** (published to GitHub Pages from main)." >> "$GITHUB_STEP_SUMMARY"
+
+  load:
+    name: Load test (k6)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services: *services
+    env:
+      # PRs get a quick smoke run; main gets the full load profile.
+      K6_PROFILE: ${{ inputs.k6_profile || (github.event_name == 'push' && 'load' || 'smoke') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec prisma migrate deploy && pnpm exec prisma db seed
+      - run: pnpm build
+      - name: Start the API
+        run: |
+          nohup node dist/src/main > api.log 2>&1 &
+          curl -fsS --retry 30 --retry-delay 2 --retry-all-errors http://localhost:3000/health
+      - uses: grafana/setup-k6-action@v1
+      - name: Run k6 (${{ env.K6_PROFILE }})
+        env:
+          PROFILE: ${{ env.K6_PROFILE }}
+          K6_WEB_DASHBOARD: "true"
+          K6_WEB_DASHBOARD_EXPORT: reports/k6/index.html
+        run: |
+          mkdir -p reports/k6
+          k6 run load-tests/shop.js
+      - name: Job summary
+        if: always()
+        run: |
+          echo "### k6 — profile \`$K6_PROFILE\`" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          cat "reports/k6/summary-$K6_PROFILE.txt" >> "$GITHUB_STEP_SUMMARY" || echo "no summary" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: k6-report
+          path: |
+            reports/k6
+            api.log
+
+  publish:
+    name: Publish reports to GitHub Pages
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [api, load]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/pages
+      - uses: actions/download-artifact@v4
+        with:
+          name: api-report
+          path: site/api
+      - uses: actions/download-artifact@v4
+        with:
+          name: k6-report
+          path: k6-artifact
+      - name: Assemble site
+        run: |
+          mkdir -p site/k6
+          cp -r k6-artifact/reports/k6/. site/k6/
+          sed "s/{{RUN}}/${GITHUB_RUN_ID}/; s/{{SHA}}/${GITHUB_SHA::7}/; s/{{DATE}}/$(date -u +'%Y-%m-%d %H:%M UTC')/" \
+            .github/pages/index.html > site/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4

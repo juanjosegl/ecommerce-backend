@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AM Shop API · Informes de QA</title>
+  <style>
+    :root { color-scheme: light dark; --fg: #1d2433; --muted: #5d6678; --line: #d9dde5; --accent: #2f44a0; --bg: #f8f9fb; }
+    @media (prefers-color-scheme: dark) { :root { --fg: #e8eaf0; --muted: #a2a9b8; --line: #343a48; --accent: #9aa8ff; --bg: #12151c; } }
+    body { margin: 0; font: 16px/1.6 system-ui, sans-serif; color: var(--fg); background: var(--bg); }
+    main { max-width: 44rem; margin: 0 auto; padding: 4rem 1.5rem; }
+    h1 { font-size: 2rem; margin: 0 0 .25rem; }
+    p.meta { color: var(--muted); margin: 0 0 2.5rem; font-size: .9rem; }
+    a.card { display: block; padding: 1.25rem 1.5rem; margin-bottom: 1rem; border: 1px solid var(--line); border-radius: .5rem; color: inherit; text-decoration: none; }
+    a.card:hover, a.card:focus-visible { border-color: var(--accent); }
+    a.card strong { color: var(--accent); }
+    a.card span { display: block; color: var(--muted); font-size: .95rem; }
+    footer { margin-top: 2.5rem; font-size: .9rem; color: var(--muted); }
+    footer a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>AM Shop API · Informes de QA</h1>
+    <p class="meta">Generado por GitHub Actions · run {{RUN}} · commit {{SHA}} · {{DATE}}</p>
+
+    <a class="card" href="api/index.html">
+      <strong>Pruebas de API (Jest + Supertest)</strong>
+      <span>Auth, catálogo, pedidos, inventario y usuarios contra PostgreSQL y Redis reales. Los defectos conocidos aparecen como pruebas [BUG-xxx].</span>
+    </a>
+    <a class="card" href="k6/index.html">
+      <strong>Prueba de carga (k6)</strong>
+      <span>Navegación del catálogo y checkout autenticado con usuarios virtuales concurrentes, con umbrales de latencia y tasa de error.</span>
+    </a>
+
+    <footer>
+      E2E del storefront (Playwright): <a href="https://juanjosegl.github.io/ecommerce-frontend/">informe</a> ·
+      Plan de pruebas y reportes de bugs: <a href="https://github.com/juanjosegl/ecommerce-frontend/tree/main/docs/qa">docs/qa</a>
+    </footer>
+  </main>
+</body>
+</html>
