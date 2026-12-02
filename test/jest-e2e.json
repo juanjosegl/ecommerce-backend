@@ -5,5 +5,20 @@
   "testRegex": ".e2e-spec.ts$",
   "transform": {
     "^.+\\.(t|j)s$": "ts-jest"
-  }
+  },
+  "setupFiles": ["<rootDir>/setup-env.ts"],
+  "testTimeout": 30000,
+  "reporters": [
+    "default",
+    [
+      "jest-html-reporters",
+      {
+        "publicPath": "./reports/api",
+        "filename": "index.html",
+        "pageTitle": "AM Shop - API test report",
+        "expand": false,
+        "inlineSource": true
+      }
+    ]
+  ]
 }
