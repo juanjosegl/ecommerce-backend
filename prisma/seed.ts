@@ -48,6 +48,25 @@ async function seedAdmin() {
   console.log(`Admin creado: ${adminEmail} / ${adminPassword}`);
 }
 
+/** Demo customer advertised on the login page. Public on purpose, so the password is a simple one. */
+async function seedDemoCustomer() {
+  const email = 'test@example.com';
+
+  await prisma.user.upsert({
+    where: { email },
+    update: {},
+    create: {
+      email,
+      password: await bcrypt.hash('123456', 10),
+      firstName: 'Cliente',
+      lastName: 'Demo',
+      provider: 'LOCAL',
+    },
+  });
+
+  console.log(`Cliente de demostración listo: ${email}`);
+}
+
 interface CategorySeed {
   name: string;
   description: string;
@@ -362,6 +381,7 @@ async function seedProducts(categoryIds: Record<string, string>) {
 
 async function main() {
   await seedAdmin();
+  await seedDemoCustomer();
   const categoryIds = await seedCategories();
   await seedProducts(categoryIds);
   console.log('Seed completado.');

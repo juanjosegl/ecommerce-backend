@@ -36,7 +36,7 @@ export class CategoriesService {
   async findAll() {
     return this.prisma.category.findMany({
       include: {
-        children: true,
+        children: { include: { _count: { select: { products: true } } } },
         _count: { select: { products: true } },
       },
       where: { parentId: null },
@@ -72,6 +72,25 @@ export class CategoriesService {
 
   async remove(id: string) {
     await this.findOne(id);
+
+    // Counts deactivated products too: they still belong to the category.
+    const products = await this.prisma.product.count({
+      where: { categoryId: id },
+    });
+    if (products > 0) {
+      throw new ConflictException(
+        `No se puede eliminar: la categoría tiene ${products} ${products === 1 ? 'producto' : 'productos'}, contando los inactivos`,
+      );
+    }
+    const children = await this.prisma.category.count({
+      where: { parentId: id },
+    });
+    if (children > 0) {
+      throw new ConflictException(
+        `No se puede eliminar: la categoría tiene ${children} ${children === 1 ? 'subcategoría' : 'subcategorías'}`,
+      );
+    }
+
     return this.prisma.category.delete({ where: { id } });
   }
 }

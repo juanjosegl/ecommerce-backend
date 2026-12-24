@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   ConflictException,
+  ForbiddenException,
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
@@ -69,7 +70,15 @@ export class UsersService {
     return user;
   }
 
-  async update(id: string, dto: UpdateUserDto) {
+  async update(id: string, dto: UpdateUserDto, currentUserId: string) {
+    if (
+      id === currentUserId &&
+      (dto.isActive === false || (dto.role && dto.role !== 'ADMIN'))
+    ) {
+      throw new ForbiddenException(
+        'No puedes quitarte el rol de administrador ni desactivar tu cuenta',
+      );
+    }
     await this.findOne(id);
 
     return this.prisma.user.update({
@@ -79,12 +88,7 @@ export class UsersService {
     });
   }
 
-  async remove(id: string) {
-    await this.findOne(id);
-    return this.prisma.user.update({
-      where: { id },
-      data: { isActive: false },
-      select: SAFE_USER_FIELDS,
-    });
+  async remove(id: string, currentUserId: string) {
+    return this.update(id, { isActive: false }, currentUserId);
   }
 }

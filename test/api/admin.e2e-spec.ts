@@ -88,54 +88,63 @@ describe('Admin API (users & inventory)', () => {
       expect(res.body.isActive).toBe(false);
     });
 
-    it.failing(
-      '[BUG-003] does not let an admin remove their own admin role',
-      async () => {
-        const email = `qa.admin.${uid()}@amshop.test`;
-        const created = await request(server)
-          .post('/users')
-          .auth(admin, { type: 'bearer' })
-          .send({
-            email,
-            password: PASSWORD,
-            firstName: 'Staff',
-            lastName: 'QA',
-            role: 'ADMIN',
-          })
-          .expect(201);
-        const self = await login(app, email, PASSWORD);
+    it('reactivates a deactivated user, who can sign in again', async () => {
+      const user = await registerCustomer(app);
+      await request(server)
+        .delete(`/users/${user.id}`)
+        .auth(admin, { type: 'bearer' })
+        .expect(200);
+      const res = await request(server)
+        .patch(`/users/${user.id}`)
+        .auth(admin, { type: 'bearer' })
+        .send({ isActive: true })
+        .expect(200);
+      expect(res.body.isActive).toBe(true);
+      await login(app, user.email, PASSWORD);
+    });
 
-        const res = await request(server)
-          .patch(`/users/${created.body.id}`)
-          .auth(self, { type: 'bearer' })
-          .send({ role: 'CUSTOMER' });
-        expect([400, 403]).toContain(res.status);
-      },
-    );
+    it('[BUG-003] does not let an admin remove their own admin role', async () => {
+      const email = `qa.admin.${uid()}@amshop.test`;
+      const created = await request(server)
+        .post('/users')
+        .auth(admin, { type: 'bearer' })
+        .send({
+          email,
+          password: PASSWORD,
+          firstName: 'Staff',
+          lastName: 'QA',
+          role: 'ADMIN',
+        })
+        .expect(201);
+      const self = await login(app, email, PASSWORD);
 
-    it.failing(
-      '[BUG-003] does not let an admin deactivate their own account',
-      async () => {
-        const email = `qa.admin.${uid()}@amshop.test`;
-        const created = await request(server)
-          .post('/users')
-          .auth(admin, { type: 'bearer' })
-          .send({
-            email,
-            password: PASSWORD,
-            firstName: 'Staff',
-            lastName: 'QA',
-            role: 'ADMIN',
-          })
-          .expect(201);
-        const self = await login(app, email, PASSWORD);
+      const res = await request(server)
+        .patch(`/users/${created.body.id}`)
+        .auth(self, { type: 'bearer' })
+        .send({ role: 'CUSTOMER' });
+      expect([400, 403]).toContain(res.status);
+    });
 
-        const res = await request(server)
-          .delete(`/users/${created.body.id}`)
-          .auth(self, { type: 'bearer' });
-        expect([400, 403]).toContain(res.status);
-      },
-    );
+    it('[BUG-003] does not let an admin deactivate their own account', async () => {
+      const email = `qa.admin.${uid()}@amshop.test`;
+      const created = await request(server)
+        .post('/users')
+        .auth(admin, { type: 'bearer' })
+        .send({
+          email,
+          password: PASSWORD,
+          firstName: 'Staff',
+          lastName: 'QA',
+          role: 'ADMIN',
+        })
+        .expect(201);
+      const self = await login(app, email, PASSWORD);
+
+      const res = await request(server)
+        .delete(`/users/${created.body.id}`)
+        .auth(self, { type: 'bearer' });
+      expect([400, 403]).toContain(res.status);
+    });
   });
 
   describe('Inventory', () => {
@@ -191,15 +200,12 @@ describe('Admin API (users & inventory)', () => {
       for (const v of res.body) expect(v.stock).toBeLessThanOrEqual(1);
     });
 
-    it.failing(
-      '[BUG-008] answers 400 (not 500) for a non-numeric low-stock threshold',
-      async () => {
-        await request(server)
-          .get('/inventory/low-stock?threshold=abc')
-          .auth(admin, { type: 'bearer' })
-          .expect(400);
-      },
-    );
+    it('[BUG-008] answers 400 (not 500) for a non-numeric low-stock threshold', async () => {
+      await request(server)
+        .get('/inventory/low-stock?threshold=abc')
+        .auth(admin, { type: 'bearer' })
+        .expect(400);
+    });
 
     it('is admin-only (403 for customers)', async () => {
       await request(server)

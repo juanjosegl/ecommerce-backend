@@ -138,7 +138,8 @@ See `.env.example` for the full list. You'll need free accounts for:
 ## Default seeded credentials (demo data)
 
 ```
-Admin:  admin@ecommerce.com / CambiaEstaClave123!
+Admin:     admin@ecommerce.com / CambiaEstaClave123!
+Customer:  test@example.com / 123456
 ```
 
 Change this before using the seed script against any environment you care about.
@@ -167,7 +168,7 @@ Change this before using the seed script against any environment you care about.
 
 The `QA` workflow runs all of them on every pull request and push, with throwaway Postgres and Redis containers, and publishes the API report and the k6 dashboard to **https://juanjosegl.github.io/ecommerce-backend/**.
 
-Known defects found during testing run as expected-failure tests tagged `[BUG-xxx]`. The test plan, the test summary report and the full defect reports live in the frontend repo: [docs/qa](https://github.com/juanjosegl/ecommerce-frontend/tree/main/docs/qa).
+The 10 defects found during testing are fixed; their regression tests are tagged `[BUG-xxx]`. The test plan, the test summary report and the full defect reports live in the frontend repo: [docs/qa](https://github.com/juanjosegl/ecommerce-frontend/tree/main/docs/qa).
 
 ---
 

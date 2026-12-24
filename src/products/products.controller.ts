@@ -37,6 +37,14 @@ export class ProductsController {
 
   @Get(':id')
   findOne(@Param('id') id: string) {
+    return this.productsService.findPublic(id);
+  }
+
+  /** Includes deactivated products and variants, for the admin panel. */
+  @Get('admin/:id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  findOneAdmin(@Param('id') id: string) {
     return this.productsService.findOne(id);
   }
 

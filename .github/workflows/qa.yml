@@ -91,7 +91,7 @@ jobs:
         if: always()
         run: |
           echo "### API tests" >> "$GITHUB_STEP_SUMMARY"
-          echo "Known defects run as \`it.failing\` tests tagged [BUG-xxx]; they turn red once fixed so the marker can be removed." >> "$GITHUB_STEP_SUMMARY"
+          echo "Tests tagged [BUG-xxx] are regression tests for fixed defects; an open defect runs as \`it.failing\`." >> "$GITHUB_STEP_SUMMARY"
           echo "Full HTML report: artifact **api-report** (published to GitHub Pages from main)." >> "$GITHUB_STEP_SUMMARY"
 
   load:

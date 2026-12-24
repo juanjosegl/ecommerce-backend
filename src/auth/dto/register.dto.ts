@@ -1,12 +1,8 @@
-import { IsEmail } from 'class-validator';
-import { Transform } from 'class-transformer';
+import { Email } from './email.rules';
 import { PersonName, StrongPassword } from './password.rules';
 
 export class RegisterDto {
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim() : value,
-  )
-  @IsEmail()
+  @Email()
   email: string;
 
   @StrongPassword()
