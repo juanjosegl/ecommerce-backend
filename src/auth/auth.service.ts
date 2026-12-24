@@ -13,6 +13,7 @@ import * as crypto from 'crypto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
+import { normalizeEmail } from './dto/email.rules';
 import { ConfigService } from '@nestjs/config';
 
 @Injectable()
@@ -64,6 +65,11 @@ export class AuthService {
       throw new UnauthorizedException('Credenciales inválidas');
     }
 
+    // Same message as a wrong password: don't reveal that the account exists.
+    if (!user.isActive) {
+      throw new UnauthorizedException('Credenciales inválidas');
+    }
+
     return this.buildAuthResponse(user);
   }
 
@@ -74,11 +80,13 @@ export class AuthService {
     lastName: string;
     avatar: string | null;
   }) {
-    let user = await this.prisma.user.findUnique({
-      where: { email: googleUser.email },
-    });
+    const email = normalizeEmail(googleUser.email);
+    let user = await this.prisma.user.findUnique({ where: { email } });
 
     if (user) {
+      if (!user.isActive) {
+        throw new UnauthorizedException('Cuenta desactivada');
+      }
       if (!user.googleId) {
         user = await this.prisma.user.update({
           where: { id: user.id },
@@ -91,7 +99,7 @@ export class AuthService {
     } else {
       user = await this.prisma.user.create({
         data: {
-          email: googleUser.email,
+          email,
           firstName: googleUser.firstName,
           lastName: googleUser.lastName,
           avatar: googleUser.avatar,

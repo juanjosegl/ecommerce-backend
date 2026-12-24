@@ -1,8 +1,9 @@
-import { IsEmail, IsIn, IsOptional } from 'class-validator';
+import { IsIn, IsOptional } from 'class-validator';
+import { Email } from '../../auth/dto/email.rules';
 import { PersonName, StrongPassword } from '../../auth/dto/password.rules';
 
 export class CreateUserDto {
-  @IsEmail()
+  @Email()
   email: string;
 
   @StrongPassword()

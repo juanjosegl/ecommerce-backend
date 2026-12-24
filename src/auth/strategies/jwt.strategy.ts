@@ -19,7 +19,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey: configService.get<string>('JWT_SECRET', 'dev-secret-fallback'),
+      secretOrKey: configService.get<string>(
+        'JWT_SECRET',
+        'dev-secret-fallback',
+      ),
     });
   }
 
@@ -33,13 +36,21 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         lastName: true,
         role: true,
         avatar: true,
+        isActive: true,
       },
     });
 
-    if (!user) {
-      throw new UnauthorizedException('Usuario no encontrado');
+    if (!user?.isActive) {
+      throw new UnauthorizedException('Usuario no encontrado o desactivado');
     }
 
-    return user;
+    return {
+      id: user.id,
+      email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      role: user.role,
+      avatar: user.avatar,
+    };
   }
 }

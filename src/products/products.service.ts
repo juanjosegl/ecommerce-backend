@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import type { Cache } from 'cache-manager';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
@@ -18,6 +19,16 @@ import {
 } from '../common/utils/products-cache';
 import { AddVariantDto, UpdateVariantDto } from './dto/manage-variant.dto';
 import { AddImageDto } from './dto/manage-image.dto';
+
+const PRODUCT_DETAIL = {
+  category: true,
+  variants: true,
+  images: { orderBy: { order: 'asc' } },
+} satisfies Prisma.ProductInclude;
+
+type ProductDetail = Prisma.ProductGetPayload<{
+  include: typeof PRODUCT_DETAIL;
+}>;
 
 @Injectable()
 export class ProductsService {
@@ -123,9 +134,20 @@ export class ProductsService {
     return products;
   }
 
-  async findOne(id: string) {
+  /** What shoppers may see: active products with their active variants only. */
+  async findPublic(id: string) {
+    const product = await this.findOne(id);
+
+    if (!product.isActive) {
+      throw new NotFoundException('Producto no encontrado');
+    }
+
+    return { ...product, variants: product.variants.filter((v) => v.isActive) };
+  }
+
+  async findOne(id: string): Promise<ProductDetail> {
     const cacheKey = await productsCacheKey(this.cacheManager, `one:${id}`);
-    const cached = await cacheGet(this.cacheManager, cacheKey);
+    const cached = await cacheGet<ProductDetail>(this.cacheManager, cacheKey);
 
     if (cached) {
       return cached;
@@ -133,11 +155,7 @@ export class ProductsService {
 
     const product = await this.prisma.product.findUnique({
       where: { id },
-      include: {
-        category: true,
-        variants: true,
-        images: { orderBy: { order: 'asc' } },
-      },
+      include: PRODUCT_DETAIL,
     });
 
     if (!product) {

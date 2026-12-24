@@ -1,7 +1,8 @@
-import { IsEmail, IsString } from 'class-validator';
+import { IsString } from 'class-validator';
+import { Email } from './email.rules';
 
 export class LoginDto {
-  @IsEmail()
+  @Email()
   email: string;
 
   @IsString()
