@@ -123,7 +123,7 @@ describe('Auth API', () => {
     });
 
     // Known defect, see docs/qa/bugs/BUG-002 in the frontend repo. Passes again once fixed.
-    it.failing('[BUG-002] treats the email as case-insensitive', async () => {
+    it('[BUG-002] treats the email as case-insensitive', async () => {
       const email = `qa.${uid()}@amshop.test`;
       await registerCustomer(app, { email });
       await request(server)
@@ -132,39 +132,33 @@ describe('Auth API', () => {
         .expect(200);
     });
 
-    it.failing(
-      '[BUG-002] does not allow a second account for the same mailbox in other case',
-      async () => {
-        const email = `qa.${uid()}@amshop.test`;
-        await registerCustomer(app, { email });
-        await request(server)
-          .post('/auth/register')
-          .send({
-            email: email.toUpperCase(),
-            password: PASSWORD,
-            firstName: 'Ana',
-            lastName: 'Ríos',
-          })
-          .expect(409);
-      },
-    );
+    it('[BUG-002] does not allow a second account for the same mailbox in other case', async () => {
+      const email = `qa.${uid()}@amshop.test`;
+      await registerCustomer(app, { email });
+      await request(server)
+        .post('/auth/register')
+        .send({
+          email: email.toUpperCase(),
+          password: PASSWORD,
+          firstName: 'Ana',
+          lastName: 'Ríos',
+        })
+        .expect(409);
+    });
 
-    it.failing(
-      '[BUG-001] refuses to log in a user an admin deactivated',
-      async () => {
-        const { id, email } = await registerCustomer(app);
-        const admin = await adminToken(app);
-        await request(server)
-          .delete(`/users/${id}`)
-          .auth(admin, { type: 'bearer' })
-          .expect(200);
+    it('[BUG-001] refuses to log in a user an admin deactivated', async () => {
+      const { id, email } = await registerCustomer(app);
+      const admin = await adminToken(app);
+      await request(server)
+        .delete(`/users/${id}`)
+        .auth(admin, { type: 'bearer' })
+        .expect(200);
 
-        await request(server)
-          .post('/auth/login')
-          .send({ email, password: PASSWORD })
-          .expect(401);
-      },
-    );
+      await request(server)
+        .post('/auth/login')
+        .send({ email, password: PASSWORD })
+        .expect(401);
+    });
   });
 
   describe('GET/PATCH /auth/profile', () => {
@@ -205,22 +199,19 @@ describe('Auth API', () => {
         .expect(400);
     });
 
-    it.failing(
-      '[BUG-001] rejects the token of a user an admin deactivated',
-      async () => {
-        const user = await registerCustomer(app);
-        const admin = await adminToken(app);
-        await request(server)
-          .delete(`/users/${user.id}`)
-          .auth(admin, { type: 'bearer' })
-          .expect(200);
+    it('[BUG-001] rejects the token of a user an admin deactivated', async () => {
+      const user = await registerCustomer(app);
+      const admin = await adminToken(app);
+      await request(server)
+        .delete(`/users/${user.id}`)
+        .auth(admin, { type: 'bearer' })
+        .expect(200);
 
-        await request(server)
-          .get('/auth/profile')
-          .auth(user.token, { type: 'bearer' })
-          .expect(401);
-      },
-    );
+      await request(server)
+        .get('/auth/profile')
+        .auth(user.token, { type: 'bearer' })
+        .expect(401);
+    });
   });
 
   describe('Password recovery', () => {

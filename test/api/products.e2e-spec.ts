@@ -189,45 +189,63 @@ describe('Products & categories API', () => {
       expect(res.body).toHaveLength(0);
     });
 
-    it.failing(
-      '[BUG-009] does not serve a deleted product on the public detail endpoint',
-      async () => {
-        const own = await createProduct(app, admin);
-        await request(server)
-          .delete(`/products/${own.id}`)
-          .auth(admin, { type: 'bearer' })
-          .expect(200);
+    it('[BUG-009] does not serve a deleted product on the public detail endpoint', async () => {
+      const own = await createProduct(app, admin);
+      await request(server)
+        .delete(`/products/${own.id}`)
+        .auth(admin, { type: 'bearer' })
+        .expect(200);
 
-        await request(server).get(`/products/${own.id}`).expect(404);
-      },
-    );
+      await request(server).get(`/products/${own.id}`).expect(404);
+    });
 
-    it.failing(
-      '[BUG-005] answers 409 when renaming a product to an existing name',
-      async () => {
-        const other = await createProduct(app, admin);
-        await request(server)
-          .patch(`/products/${other.id}`)
-          .auth(admin, { type: 'bearer' })
-          .send({ name: product.name })
-          .expect(409);
-      },
-    );
+    it('[BUG-009] still lets an admin (and only an admin) read a deleted product', async () => {
+      const own = await createProduct(app, admin);
+      await request(server)
+        .delete(`/products/${own.id}`)
+        .auth(admin, { type: 'bearer' })
+        .expect(200);
 
-    it.failing(
-      '[BUG-006] answers 400/404 for a category that does not exist',
-      async () => {
-        const res = await request(server)
-          .post('/products')
-          .auth(admin, { type: 'bearer' })
-          .send({
-            name: `QA ${uid()}`,
-            categoryId: '00000000-0000-4000-8000-000000000000',
-            variants: [{ sku: `QA-${uid()}`, attributes: {}, price: 1000 }],
-          });
-        expect([400, 404]).toContain(res.status);
-      },
-    );
+      const res = await request(server)
+        .get(`/products/admin/${own.id}`)
+        .auth(admin, { type: 'bearer' })
+        .expect(200);
+      expect(res.body.isActive).toBe(false);
+      await request(server).get(`/products/admin/${own.id}`).expect(401);
+    });
+
+    it('[BUG-009] hides deactivated variants from the public detail endpoint', async () => {
+      const own = await createProduct(app, admin);
+      await request(server)
+        .patch(`/products/variants/${own.variantId}`)
+        .auth(admin, { type: 'bearer' })
+        .send({ isActive: false })
+        .expect(200);
+
+      const res = await request(server).get(`/products/${own.id}`).expect(200);
+      expect(res.body.variants).toHaveLength(0);
+    });
+
+    it('[BUG-005] answers 409 when renaming a product to an existing name', async () => {
+      const other = await createProduct(app, admin);
+      await request(server)
+        .patch(`/products/${other.id}`)
+        .auth(admin, { type: 'bearer' })
+        .send({ name: product.name })
+        .expect(409);
+    });
+
+    it('[BUG-006] answers 400/404 for a category that does not exist', async () => {
+      const res = await request(server)
+        .post('/products')
+        .auth(admin, { type: 'bearer' })
+        .send({
+          name: `QA ${uid()}`,
+          categoryId: '00000000-0000-4000-8000-000000000000',
+          variants: [{ sku: `QA-${uid()}`, attributes: {}, price: 1000 }],
+        });
+      expect([400, 404]).toContain(res.status);
+    });
   });
 
   describe('Admin category management', () => {
@@ -263,14 +281,48 @@ describe('Products & categories API', () => {
         .expect(409);
     });
 
-    it.failing(
-      '[BUG-007] answers 409 when deleting a category that still has products',
-      async () => {
-        await request(server)
-          .delete(`/categories/${product.categoryId}`)
-          .auth(admin, { type: 'bearer' })
-          .expect(409);
-      },
-    );
+    it('[BUG-005] answers 409 when renaming a category to an existing name', async () => {
+      const own = await createProduct(app, admin);
+      const taken = await request(server)
+        .get(`/categories/${product.categoryId}`)
+        .expect(200);
+      await request(server)
+        .patch(`/categories/${own.categoryId}`)
+        .auth(admin, { type: 'bearer' })
+        .send({ name: taken.body.name })
+        .expect(409);
+    });
+
+    it('[BUG-006] answers 400 for a parent category that does not exist', async () => {
+      await request(server)
+        .post('/categories')
+        .auth(admin, { type: 'bearer' })
+        .send({ name: `QA ${uid()}`, parentId: 'nope' })
+        .expect(400);
+    });
+
+    it('[BUG-007] answers 409 when deleting a category that still has subcategories', async () => {
+      const parent = await request(server)
+        .post('/categories')
+        .auth(admin, { type: 'bearer' })
+        .send({ name: `QA Padre ${uid()}` })
+        .expect(201);
+      await request(server)
+        .post('/categories')
+        .auth(admin, { type: 'bearer' })
+        .send({ name: `QA Hija ${uid()}`, parentId: parent.body.id })
+        .expect(201);
+      await request(server)
+        .delete(`/categories/${parent.body.id}`)
+        .auth(admin, { type: 'bearer' })
+        .expect(409);
+    });
+
+    it('[BUG-007] answers 409 when deleting a category that still has products', async () => {
+      await request(server)
+        .delete(`/categories/${product.categoryId}`)
+        .auth(admin, { type: 'bearer' })
+        .expect(409);
+    });
   });
 });

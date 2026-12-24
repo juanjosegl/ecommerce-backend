@@ -1,5 +1,8 @@
 import {
+  BadRequestException,
   Controller,
+  DefaultValuePipe,
+  ParseIntPipe,
   Get,
   Post,
   Body,
@@ -34,9 +37,16 @@ export class InventoryController {
   }
 
   @Get('low-stock')
-  getLowStock(@Query('threshold') threshold?: string) {
-    return this.inventoryService.getLowStockVariants(
-      threshold ? parseInt(threshold, 10) : undefined,
-    );
+  getLowStock(
+    @Query('threshold', new DefaultValuePipe(5), ParseIntPipe)
+    threshold: number,
+  ) {
+    // The column is a 32-bit integer: a larger number would fail in the database.
+    if (threshold < 0 || threshold > 2147483647) {
+      throw new BadRequestException(
+        'threshold debe ser un número entero mayor o igual a 0',
+      );
+    }
+    return this.inventoryService.getLowStockVariants(threshold);
   }
 }

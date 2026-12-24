@@ -8,6 +8,7 @@ import {
   UseGuards,
   Req,
   Res,
+  UnauthorizedException,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { AuthService } from './auth.service';
@@ -76,11 +77,16 @@ export class AuthController {
   @UseGuards(AuthGuard('google'))
   async googleAuthCallback(@Req() req: any, @Res() res: Response) {
     const googleUser = req.user;
-    const authResponse = await this.authService.validateGoogleUser(googleUser);
-
     const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3001';
-    res.redirect(
-      `${frontendUrl}/auth/callback?token=${authResponse.accessToken}`,
-    );
+
+    try {
+      const { accessToken } =
+        await this.authService.validateGoogleUser(googleUser);
+      res.redirect(`${frontendUrl}/auth/callback?token=${accessToken}`);
+    } catch (error) {
+      // A deactivated user goes back to the login page, not to a raw JSON error.
+      if (!(error instanceof UnauthorizedException)) throw error;
+      res.redirect(`${frontendUrl}/login`);
+    }
   }
 }
