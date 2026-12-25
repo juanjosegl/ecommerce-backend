@@ -163,7 +163,7 @@ Change this before using the seed script against any environment you care about.
 | Command | What it runs |
 |---|---|
 | `pnpm test` | Unit tests for the order service (price calculation from the database, merging repeated lines, rejecting inactive products, failing atomically when stock runs out mid-checkout, status transitions, restocking on cancel) and checkout address validation |
-| `pnpm test:api` | **89 API tests** (Jest + Supertest) through the real Nest pipeline against PostgreSQL and Redis: auth and rate limiting, access control (401/403 matrix), catalog, orders (server-side pricing, concurrent purchase of the last unit, status transitions), inventory and users. HTML report in `reports/api/` |
+| `pnpm test:api` | **95 API tests** (Jest + Supertest) through the real Nest pipeline against PostgreSQL and Redis: auth and rate limiting, access control (401/403 matrix), catalog, orders (server-side pricing, concurrent purchase of the last unit, status transitions), inventory and users. HTML report in `reports/api/` |
 | `k6 run load-tests/shop.js` | Load test: catalog browsing + authenticated checkout, with `smoke`, `load` and `stress` profiles and latency/error SLOs. See [load-tests/README.md](load-tests/README.md) |
 
 The `QA` workflow runs all of them on every pull request and push, with throwaway Postgres and Redis containers, and publishes the API report and the k6 dashboard to **https://juanjosegl.github.io/ecommerce-backend/**.
